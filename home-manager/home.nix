@@ -16,6 +16,7 @@ in
 {
   imports = [
     ./aniplayer.nix
+    ./drivinglab.nix
     ./gopeed.nix
     ./acm.nix   # ACM-equivalent display colour management (see /etc/nixos/acm/)
     ./tts/tts-cosyvoice.nix
@@ -154,7 +155,7 @@ in
     pkgs.google-chrome
     pkgs.proton-vpn
     stablePkgs.haruna
-    pkgs.nvtopPackages.full
+    pkgs.nvtop
     pkgs.bilibili
     pkgs.spotify
     pkgs.matugen

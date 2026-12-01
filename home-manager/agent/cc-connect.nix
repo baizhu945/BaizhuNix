@@ -28,9 +28,9 @@ let
     vendorHash = "sha256-+tHlItgdNsKS2XbNXoLALQT1unqQjomr53hkhdmyWXE=";
     tags = [ "no_web" ];
     doCheck = false;
-    overrideModAttrs = (_: {
-      GOPROXY = "https://goproxy.cn,direct";
-    });
+    # overrideModAttrs = (_: {
+      # GOPROXY = "https://goproxy.cn,direct";
+    # });
   };
 
   # 只让 cc-connect 启动的 Pi 发现聊天专用技能；本机的 pi 命令不受影响。

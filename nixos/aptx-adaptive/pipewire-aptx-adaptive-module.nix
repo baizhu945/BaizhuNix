@@ -120,32 +120,36 @@ let
     pname = "pipewire-aptx-adaptive";
     version = "1.7.0-aptx-adaptive";
     src = pkgs.fetchFromGitHub {
-      owner = "<yourusername>";
+      # Upstream PipeWire master, still version 1.7.0, at a revision that
+      # contains "spa: libcamera: device: 0.8 compatibility" (merged
+      # 2026-11-03): the previous base predated that change, and with libcamera
+      # 0.8 in nixpkgs its SPA camera plugin no longer compiled, which took the
+      # whole fork down.  The former <yourusername>/pipewire fork carried only two
+      # experiment switches on top of this code (APTX_ADAPTIVE_TS_CONSTANT and
+      # APTX_ADAPTIVE_ADVERTISE_R2_2, both off by default, used from drop-ins
+      # when an experiment needed the byte-identical Qualcomm configuration), so
+      # nothing in this configuration depends on them.
+      owner = "pipewire";
       repo = "pipewire";
-      # 2026-10-13: adds APTX_ADAPTIVE_TS_CONSTANT (constant RTP timestamp
-      # for SOURCE_TYPE_2 sinks; off by default, enabled per-experiment
-      # through the user-service drop-in).
-      # 2026-09-11: adds APTX_ADAPTIVE_ADVERTISE_R2_2 (report the R2.2
-      # capability to the peer while the encoder keeps its ordinary R2 path).
-      # The option is off by default, so the deployed stream is unchanged;
-      # it exists because the byte-identical Qualcomm configuration had to be
-      # testable.  See research/aptx-adaptive-qemu/HANDOFF.md section 21.
-      rev = "eefe57e41acc0f2130533e3138dc29dcb62a862b";
-      hash = "sha256-1/6wXuiayzCPaOxYCJJRgYtT2M1xghivN8niuus0pEA=";
+      rev = "54f2f51f5233026e608f8235f5377b9b473918e3";
+      hash = "sha256-R8tCY7lUPTaZStaHxsPGqfbcIx3KL5lth+ey7pK8OBw=";
     };
     outputs = [ "out" "dev" "doc" "man" "jack" ];
     # A2DP rate changes close and renegotiate the stream asynchronously, which
-    # makes BlueZ replace the MediaTransport1 object at the same path.  This
-    # backport keeps the rebuilt bluez5 sink node bound to the live transport
-    # (unique serials, ESTALE for stale queued node creates, remove_node events,
-    # fresh transport on same-path reuse) instead of leaving it silent.
+    # makes BlueZ replace the MediaTransport1 object at the same path.  Upstream
+    # now carries the serial/ESTALE/remove_node machinery; this patch keeps the
+    # parts it does not: the generation-checked release, the start on an
+    # already-ACTIVE transport, the codec reinit on a configuration change and
+    # the RTP sequence number that must not restart mid-stream.
     patches = [ ./pipewire-transport-replace.patch ];
-    buildInputs = (old.buildInputs or []) ++ [ openaptx-adaptive ];
+    # PipeWire 1.7 builds RAOP with libplist on top of openssl; nixpkgs' 1.6
+    # expression enables -Draop but only lists openssl, so the newer source
+    # needs this one extra dependency.
+    buildInputs = (old.buildInputs or []) ++ [ openaptx-adaptive pkgs.libplist ];
     mesonFlags = (pkgs.lib.filter
       (flag: !(pkgs.lib.hasPrefix "-Dinstalled_test_prefix=" flag))
       (old.mesonFlags or [])) ++ [
       "-Dbluez5-codec-lhdc=disabled"
-      "-Dbluez5-codec-aptx-adaptive=enabled"
     ];
     doCheck = false;
   });
@@ -158,7 +162,7 @@ let
   # back to /usr/lib/spa-0.2 and reports "aptX/aptX HD unavailable".  Without the
   # passthrough a headset that does not negotiate Adaptive has no aptX fallback
   # and the link can drop to CVSD.  Keep a copy of the genuine codec from this
-  # same 1.7 build (nixpkgs' stock PipeWire is 1.6.9, whose codec ABI is 16 and
+  # same 1.7 build (nixpkgs' stock PipeWire is 1.6.x, whose codec ABI is 16 and
   # would not match) and list it after the Adaptive directory below.
   realAptxCodecDir = pkgs.runCommand "aptx-real-codec" { } ''
     install -Dm755 \

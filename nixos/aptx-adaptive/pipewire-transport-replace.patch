@@ -1,88 +1,27 @@
-diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/bluez5-dbus.c
---- a/spa/plugins/bluez5/bluez5-dbus.c	2026-10-13 22:56:37.000000000 +0800
-+++ b/spa/plugins/bluez5/bluez5-dbus.c	2026-10-18 19:38:54.073268546 +0800
-@@ -86,6 +86,8 @@
- 	struct spa_handle handle;
- 	struct spa_device device;
- 
-+	struct spa_list link;
-+
- 	struct spa_log *log;
- 	struct spa_loop *main_loop;
- 	struct spa_loop *data_loop;
-@@ -1900,6 +1902,27 @@
- 	return mask;
- }
- 
-+/* Used to get a unique serial for every object */
-+static uint32_t serial_counter;
-+
-+/*
-+ * List of all monitors, so that device and node factories can find the
-+ * device or transport by serial.
-+ */
-+static struct spa_list monitor_list = SPA_LIST_INIT(&monitor_list);
-+
-+struct spa_bt_device *spa_bt_device_find_by_serial(uint32_t serial)
-+{
-+	struct spa_bt_monitor *monitor;
-+	struct spa_bt_device *d;
-+
-+	spa_list_for_each(monitor, &monitor_list, link)
-+		spa_list_for_each(d, &monitor->device_list, link)
-+			if (d->serial == serial)
-+				return d;
-+	return NULL;
-+}
-+
- struct spa_bt_device *spa_bt_device_find(struct spa_bt_monitor *monitor, const char *path)
- {
- 	struct spa_bt_device *d;
-@@ -1940,6 +1963,7 @@
+diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw3/spa/plugins/bluez5/bluez5-dbus.c
+--- a/spa/plugins/bluez5/bluez5-dbus.c	2026-12-01 12:24:02.562049418 +0800
++++ b/spa/plugins/bluez5/bluez5-dbus.c	2026-12-01 14:08:32.218559763 +0800
+@@ -1963,7 +1963,9 @@
  		return NULL;
  
  	d->id = monitor->id++;
+-	d->serial = serial_counter++;
++	/* Serials start at 1: 0 stays the "invalid / already released" sentinel
++	 * that media-sink and media-source check before using a transport. */
 +	d->serial = ++serial_counter;
  	d->monitor = monitor;
  	d->path = strdup(path);
  	d->battery_path = battery_get_name(d->path);
-@@ -2159,7 +2183,7 @@
- 	items[n_items++] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_ICON, device->icon);
- 	items[n_items++] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_PATH, device->path);
- 	items[n_items++] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_ADDRESS, device->address);
--	snprintf(dev, sizeof(dev), "pointer:%p", device);
-+	snprintf(dev, sizeof(dev), "%u", device->serial);
- 	items[n_items++] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_DEVICE, dev);
- 	snprintf(class, sizeof(class), "0x%06x", device->bluetooth_class);
- 	items[n_items++] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_CLASS, class);
-@@ -3365,6 +3389,18 @@
- 	free(remote_endpoint);
- }
- 
-+struct spa_bt_transport *spa_bt_transport_find_by_serial(uint32_t serial)
-+{
-+	struct spa_bt_monitor *monitor;
-+	struct spa_bt_transport *t;
-+
-+	spa_list_for_each(monitor, &monitor_list, link)
-+		spa_list_for_each(t, &monitor->transport_list, link)
-+			if (t->serial == serial)
-+				return t;
-+	return NULL;
-+}
-+
- struct spa_bt_transport *spa_bt_transport_find(struct spa_bt_monitor *monitor, const char *path)
- {
- 	struct spa_bt_transport *t;
-@@ -3395,6 +3431,7 @@
+@@ -3431,7 +3433,7 @@
  	if (t == NULL)
  		return NULL;
  
+-	t->serial = serial_counter++;
 +	t->serial = ++serial_counter;
  	t->acquire_refcount = 0;
  	t->monitor = monitor;
  	t->path = path;
-@@ -3533,6 +3570,15 @@
+@@ -3570,6 +3572,15 @@
  	free(transport->endpoint_path);
  	free(transport->remote_endpoint_path);
  	free(transport->path);
@@ -98,7 +37,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  	free(transport);
  }
  
-@@ -3564,7 +3610,16 @@
+@@ -3601,7 +3612,16 @@
  		spa_bt_transport_emit_state_changed(transport, transport->state, transport->state);
  		return 0;
  	}
@@ -116,7 +55,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  
  	/* If we are getting into error state too often, stop trying */
  	if (get_time_now(monitor) > transport->last_error_time + TRANSPORT_ERROR_TIMEOUT)
-@@ -3572,15 +3627,18 @@
+@@ -3609,15 +3629,18 @@
  	if (transport->error_count >= TRANSPORT_ERROR_MAX_RETRY)
  		return -EIO;
  
@@ -138,7 +77,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  	if (res >= 0) {
  		transport->acquire_refcount = 1;
  		transport->acquired = true;
-@@ -3593,10 +3651,19 @@
+@@ -3632,10 +3655,19 @@
  {
  	struct spa_bt_monitor *monitor = transport->monitor;
  
@@ -160,7 +99,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  		if (!transport->keepalive) {
  			spa_bt_transport_impl(transport, release, 0);
  			transport->acquired = false;
-@@ -3624,8 +3691,15 @@
+@@ -3663,8 +3695,15 @@
  		spa_log_info(monitor->log, "transport %s already released", transport->path);
  		return 0;
  	}
@@ -178,7 +117,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  
  	/* Postpone active transport releases, since we might need it again soon.
  	 * If not active, release now since it has to be reacquired before using again.
-@@ -3639,6 +3713,25 @@
+@@ -3678,6 +3717,25 @@
  	}
  }
  
@@ -204,7 +143,7 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  static int spa_bt_transport_release_now(struct spa_bt_transport *transport)
  {
  	int res;
-@@ -5435,6 +5528,16 @@
+@@ -5474,6 +5532,16 @@
  
  	transport = spa_bt_transport_find(monitor, transport_path);
  
@@ -221,187 +160,10 @@ diff -ruN pw-base/spa/plugins/bluez5/bluez5-dbus.c pw-new/spa/plugins/bluez5/blu
  	if (transport == NULL) {
  		char *tpath = strdup(transport_path);
  
-@@ -7197,6 +7300,8 @@
- 
- 	monitor = (struct spa_bt_monitor *) handle;
- 
-+	spa_list_remove(&monitor->link);
-+
- 	/*
- 	 * We don't call BlueZ API unregister methods here, since BlueZ generally does the
- 	 * unregistration when the DBus connection is closed below.  We'll unregister DBus
-@@ -7868,6 +7973,8 @@
- 	this->backends[BACKEND_OFONO] = backend_ofono_new(this, this->conn, info, this->quirks, support, n_support);
- 	this->backends[BACKEND_HSPHFPD] = backend_hsphfpd_new(this, this->conn, info, this->quirks, support, n_support);
- 
-+	spa_list_append(&monitor_list, &this->link);
-+
- 	return 0;
- 
- fail:
-diff -ruN pw-base/spa/plugins/bluez5/bluez5-device.c pw-new/spa/plugins/bluez5/bluez5-device.c
---- a/spa/plugins/bluez5/bluez5-device.c	2026-10-13 22:56:37.000000000 +0800
-+++ b/spa/plugins/bluez5/bluez5-device.c	2026-10-18 19:38:54.073647044 +0800
-@@ -730,7 +730,7 @@
- 	else
- 		in_device_set = this->device_set.source_enabled;
- 
--	snprintf(transport, sizeof(transport), "pointer:%p", t);
-+	snprintf(transport, sizeof(transport), "%u", t->serial);
- 	items[0] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_TRANSPORT, transport);
- 	items[1] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_PROFILE, spa_bt_profile_name(t->profile));
- 	items[2] = SPA_DICT_ITEM_INIT(SPA_KEY_API_BLUEZ5_CODEC, get_codec_name(t, a2dp_duplex));
-@@ -893,6 +893,7 @@
- 		if (SPA_FLAG_IS_SET(this->id, DYNAMIC_NODE_ID_FLAG)) {
- 			SPA_FLAG_CLEAR(this->id, DYNAMIC_NODE_ID_FLAG);
- 			spa_bt_transport_keepalive(t, false);
-+			spa_bt_transport_emit_remove_node(t);
- 			spa_device_emit_object_info(&impl->hooks, this->id, NULL);
- 		}
- 	}
-@@ -1311,6 +1312,9 @@
- {
- 	struct spa_bt_transport *t;
- 
-+	if (!this->bt_dev)
-+		return 0;
-+
- 	switch (this->profile) {
- 	case DEVICE_PROFILE_BAP:
- 	case DEVICE_PROFILE_BAP_SINK:
-@@ -1517,6 +1521,8 @@
- 		struct node * node = &this->nodes[i];
- 		node_offload_set_active(node, false);
- 		if (node->transport) {
-+			if (node->active)
-+				spa_bt_transport_emit_remove_node(node->transport);
- 			spa_hook_remove(&node->transport_listener);
- 			node->transport = NULL;
- 		}
-@@ -1860,6 +1866,15 @@
- 	set_profile(this, profile, 0, false);
- }
- 
-+static void device_destroy(void *userdata)
-+{
-+	struct impl *this = userdata;
-+
-+	/* The device is being freed; it must not be dereferenced anymore. */
-+	spa_hook_remove(&this->bt_dev_listener);
-+	this->bt_dev = NULL;
-+}
-+
- static const struct spa_bt_device_events bt_dev_events = {
- 	SPA_VERSION_BT_DEVICE_EVENTS,
- 	.connected = device_connected,
-@@ -1868,6 +1883,7 @@
- 	.profiles_changed = profiles_changed,
- 	.device_set_changed = device_set_changed,
- 	.switch_profile = device_switch_profile,
-+	.destroy = device_destroy,
- };
- 
- static int impl_add_listener(void *object,
-@@ -2935,6 +2951,9 @@
- 	spa_return_val_if_fail(this != NULL, -EINVAL);
- 	spa_return_val_if_fail(num != 0, -EINVAL);
- 
-+	if (!this->bt_dev)
-+		return -ENODEV;
-+
- 	result.id = id;
- 	result.next = start;
-       next:
-@@ -3320,6 +3339,9 @@
- 
- 	spa_return_val_if_fail(this != NULL, -EINVAL);
- 
-+	if (!this->bt_dev)
-+		return -ENODEV;
-+
- 	switch (id) {
- 	case SPA_PARAM_Profile:
- 	{
-@@ -3521,6 +3543,7 @@
- {
- 	struct impl *this;
- 	const char *str;
-+	uint32_t serial;
- 	unsigned int i;
- 
- 	spa_return_val_if_fail(factory != NULL, -EINVAL);
-@@ -3536,12 +3559,13 @@
- 
- 	spa_log_topic_init(this->log, &log_topic);
- 
--	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_DEVICE)))
--		sscanf(str, "pointer:%p", &this->bt_dev);
-+	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_DEVICE)) &&
-+	    spa_atou32(str, &serial, 10))
-+		this->bt_dev = spa_bt_device_find_by_serial(serial);
- 
- 	if (this->bt_dev == NULL) {
--		spa_log_error(this->log, "a device is needed");
--		return -EINVAL;
-+		spa_log_debug(this->log, "could not find device by serial");
-+		return -ESTALE;
- 	}
- 
- 	if (info) {
-diff -ruN pw-base/spa/plugins/bluez5/defs.h pw-new/spa/plugins/bluez5/defs.h
---- a/spa/plugins/bluez5/defs.h	2026-10-13 22:56:37.000000000 +0800
-+++ b/spa/plugins/bluez5/defs.h	2026-10-18 19:38:54.073771559 +0800
-@@ -542,6 +542,7 @@
- 	struct spa_bt_monitor *monitor;
- 	struct spa_bt_adapter *adapter;
- 	uint32_t id;
-+	uint32_t serial;
- 	char *path;
- 	char *alias;
- 	char *address;
-@@ -593,6 +594,7 @@
- 	bool disable_dummy_call;
- };
- 
-+struct spa_bt_device *spa_bt_device_find_by_serial(uint32_t serial);
- struct spa_bt_device *spa_bt_device_find(struct spa_bt_monitor *monitor, const char *path);
- struct spa_bt_device *spa_bt_device_find_by_address(struct spa_bt_monitor *monitor, const char *remote_address, const char *local_address);
- int spa_bt_device_add_profile(struct spa_bt_device *device, enum spa_bt_profile profile);
-@@ -649,7 +651,7 @@
- };
- 
- struct spa_bt_transport_events {
--#define SPA_VERSION_BT_TRANSPORT_EVENTS	0
-+#define SPA_VERSION_BT_TRANSPORT_EVENTS	1
- 	uint32_t version;
- 
- 	void (*destroy) (void *data);
-@@ -657,6 +659,8 @@
- 	void (*state_changed) (void *data, enum spa_bt_transport_state old,
- 			enum spa_bt_transport_state state);
- 	void (*volume_changed) (void *data);
-+	/** The node using the transport will be removed */
-+	void (*remove_node) (void *data);
- };
- 
- struct spa_bt_transport_implementation {
-@@ -682,6 +686,7 @@
- 
- struct spa_bt_transport {
- 	struct spa_list link;
-+	uint32_t serial;
- 	struct spa_bt_monitor *monitor;
- 	struct spa_bt_backend *backend;
- 	char *path;
-@@ -739,6 +744,7 @@
- struct spa_bt_transport *spa_bt_transport_create(struct spa_bt_monitor *monitor, char *path, size_t extra);
- void spa_bt_transport_free(struct spa_bt_transport *transport);
- void spa_bt_transport_set_state(struct spa_bt_transport *transport, enum spa_bt_transport_state state);
-+struct spa_bt_transport *spa_bt_transport_find_by_serial(uint32_t serial);
- struct spa_bt_transport *spa_bt_transport_find(struct spa_bt_monitor *monitor, const char *path);
- struct spa_bt_transport *spa_bt_transport_find_full(struct spa_bt_monitor *monitor,
-                                                     bool (*callback) (struct spa_bt_transport *t, const void *data),
-@@ -748,6 +754,8 @@
+diff -ruN pw-base/spa/plugins/bluez5/defs.h pw3/spa/plugins/bluez5/defs.h
+--- a/spa/plugins/bluez5/defs.h	2026-12-01 12:24:02.562271439 +0800
++++ b/spa/plugins/bluez5/defs.h	2026-12-01 12:28:47.327092467 +0800
+@@ -754,6 +754,8 @@
  
  int spa_bt_transport_acquire(struct spa_bt_transport *t, bool optional);
  int spa_bt_transport_release(struct spa_bt_transport *t);
@@ -410,17 +172,9 @@ diff -ruN pw-base/spa/plugins/bluez5/defs.h pw-new/spa/plugins/bluez5/defs.h
  int spa_bt_transport_keepalive(struct spa_bt_transport *t, bool keepalive);
  int spa_bt_transport_ensure_sco_io(struct spa_bt_transport *t, struct spa_loop *data_loop, struct spa_system *data_system);
  
-@@ -758,6 +766,7 @@
- #define spa_bt_transport_emit_delay_changed(t)		spa_bt_transport_emit(t, delay_changed, 0)
- #define spa_bt_transport_emit_state_changed(t,...)	spa_bt_transport_emit(t, state_changed, 0, __VA_ARGS__)
- #define spa_bt_transport_emit_volume_changed(t)		spa_bt_transport_emit(t, volume_changed, 0)
-+#define spa_bt_transport_emit_remove_node(t)		spa_bt_transport_emit(t, remove_node, 1)
- 
- #define spa_bt_transport_add_listener(t,listener,events,data) \
-         spa_hook_list_append(&(t)->listener_list, listener, events, data)
-diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/media-sink.c
---- a/spa/plugins/bluez5/media-sink.c	2026-10-13 22:56:37.000000000 +0800
-+++ b/spa/plugins/bluez5/media-sink.c	2026-10-18 19:38:59.251559920 +0800
+diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw3/spa/plugins/bluez5/media-sink.c
+--- a/spa/plugins/bluez5/media-sink.c	2026-12-01 12:24:02.562488296 +0800
++++ b/spa/plugins/bluez5/media-sink.c	2026-12-01 14:17:35.457292260 +0800
 @@ -28,6 +28,7 @@
  #include <spa/param/audio/format.h>
  #include <spa/param/audio/format-utils.h>
@@ -460,7 +214,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	const struct media_codec *codec;
  	bool codec_props_changed;
-@@ -1511,11 +1520,106 @@
+@@ -1513,11 +1522,106 @@
  	}
  }
  
@@ -567,7 +321,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	this->transport_started = true;
  	if (this->transport->iso_io)
  		spa_bt_iso_io_set_cb(this->transport->iso_io, media_iso_pull, this);
-@@ -1536,8 +1640,33 @@
+@@ -1538,8 +1642,33 @@
  		return 0;
  	if (!this->start_ready)
  		return -EIO;
@@ -603,7 +357,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	spa_log_debug(this->log, "%p: start transport", this);
  
-@@ -1563,8 +1692,12 @@
+@@ -1565,8 +1694,12 @@
  				this->codec_props,
  				this->transport->write_mtu);
  		if (this->codec_data == NULL) {
@@ -618,7 +372,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  			return -EIO;
  		}
  	} else {
-@@ -1573,6 +1706,7 @@
+@@ -1575,6 +1708,7 @@
  		this->codec_props_changed = true;
  		this->transport->iso_io->debug_mono = this->iso_debug_mono;
  	}
@@ -626,7 +380,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	this->encoder_delay = 0;
  	if (this->codec->get_delay)
-@@ -1584,7 +1718,11 @@
+@@ -1586,7 +1720,11 @@
  			(double)spa_bt_transport_get_delay_nsec(this->transport) / SPA_NSEC_PER_MSEC,
  			(double)this->encoder_delay * SPA_MSEC_PER_SEC / port->current_format.info.raw.rate);
  
@@ -639,7 +393,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	this->block_size = this->codec->get_block_size(this->codec_data);
  	if (this->block_size > sizeof(this->tmp_buffer)) {
-@@ -1682,9 +1820,12 @@
+@@ -1684,9 +1822,12 @@
  
  	set_latency(this, true);
  
@@ -652,7 +406,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	if (this->update_delay_event) {
  		spa_loop_utils_destroy_source(this->loop_utils, this->update_delay_event);
  		this->update_delay_event = NULL;
-@@ -1698,6 +1839,62 @@
+@@ -1700,6 +1841,62 @@
  	return -EIO;
  }
  
@@ -715,7 +469,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  static int do_start(struct impl *this)
  {
  	struct port *port = &this->port;
-@@ -1707,6 +1904,10 @@
+@@ -1709,6 +1906,10 @@
  		return 0;
  
  	spa_return_val_if_fail(this->transport, -EIO);
@@ -726,7 +480,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	this->following = is_following(this);
  
-@@ -1715,8 +1916,12 @@
+@@ -1717,8 +1918,12 @@
  	this->start_ready = true;
  
  	bool do_accept = this->transport->profile & SPA_BT_PROFILE_HEADSET_AUDIO_GATEWAY;
@@ -740,7 +494,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  		return res;
  	}
  
-@@ -1735,6 +1940,15 @@
+@@ -1737,6 +1942,15 @@
  	set_timers(this);
  
  	this->started = true;
@@ -756,7 +510,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	return 0;
  }
-@@ -1787,7 +2001,7 @@
+@@ -1789,7 +2003,7 @@
  	}
  	enable_flush_timer(this, false);
  
@@ -765,7 +519,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  		spa_bt_iso_io_set_cb(this->transport->iso_io, NULL, NULL);
  
  	/* Drop queued data */
-@@ -1808,11 +2022,13 @@
+@@ -1810,11 +2024,13 @@
  	if (this->codec_data && this->own_codec_data)
  		this->codec->deinit(this->codec_data);
  	this->codec_data = NULL;
@@ -779,7 +533,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	if (!this->started)
  		return 0;
-@@ -1825,14 +2041,59 @@
+@@ -1827,14 +2043,59 @@
  
  	transport_stop(this);
  
@@ -841,7 +595,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  static int impl_node_send_command(void *object, const struct spa_command *command)
  {
  	struct impl *this = object;
-@@ -2180,6 +2441,22 @@
+@@ -2185,6 +2446,22 @@
  
  		port->current_format = info;
  		port->have_format = true;
@@ -864,7 +618,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	}
  
  	set_latency(this, false);
-@@ -2323,6 +2600,15 @@
+@@ -2328,6 +2605,15 @@
  		return SPA_STATUS_HAVE_DATA;
  	}
  
@@ -880,7 +634,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	if (!this->started || !this->transport_started) {
  		if (io->status != SPA_STATUS_HAVE_DATA) {
  			io->status = SPA_STATUS_HAVE_DATA;
-@@ -2441,15 +2727,63 @@
+@@ -2446,18 +2732,50 @@
  				void *user_data)
  {
  	struct impl *this = user_data;
@@ -894,16 +648,15 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
 +		 * in use.  Leave the current generation alone. */
 +		return 0;
 +	}
-+
-+	if (this->transport)
-+		spa_hook_remove(&this->transport_listener);
+ 
+ 	if (this->transport)
+ 		spa_hook_remove(&this->transport_listener);
 +	this->transport_acquired = false;
 +	this->transport_serial = 0;
  	this->transport = NULL;
  	return 0;
  }
  
-+
 +/*
 + * Drop the transport under the data loop lock, but only if it is still the
 + * transport this callback was queued for.  A delayed callback for a replaced
@@ -930,22 +683,23 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
 +	this->transport_acquired = false;
 +	transport_stop(this);
 +	drop_transport(this, this->transport);
-+}
-+
-+static void transport_remove_node(void *data)
-+{
-+	struct impl *this = data;
-+
-+	spa_log_debug(this->log, "transport %p remove node", this->transport);
+ }
+ 
+ static void transport_remove_node(void *data)
+@@ -2465,8 +2783,11 @@
+ 	struct impl *this = data;
+ 
+ 	spa_log_debug(this->log, "transport %p remove node", this->transport);
 +
 +	/* The node will be removed, so release the transport generation this
 +	 * node owns before dropping it. */
-+	do_stop(this);
+ 	do_stop(this);
+-	spa_loop_locked(this->data_loop, do_transport_destroy, 0, NULL, 0, this);
 +	drop_transport(this, this->transport);
  }
  
  static void transport_state_changed(void *data,
-@@ -2461,10 +2795,17 @@
+@@ -2478,10 +2799,17 @@
  
  	spa_log_debug(this->log, "%p: transport %p state %d->%d", this, this->transport, old, state);
  
@@ -966,15 +720,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  
  	if (state < SPA_BT_TRANSPORT_STATE_ACTIVE && was_started && !this->is_duplex && this->is_output) {
  		/*
-@@ -2499,6 +2840,7 @@
- 	.delay_changed = transport_delay_changed,
- 	.state_changed = transport_state_changed,
- 	.destroy = transport_destroy,
-+	.remove_node = transport_remove_node,
- };
- 
- static int impl_get_interface(struct spa_handle *handle, const char *type, void **interface)
-@@ -2523,6 +2865,10 @@
+@@ -2541,6 +2869,10 @@
  	struct impl *this = (struct impl *) handle;
  
  	do_stop(this);
@@ -985,7 +731,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	if (this->codec_props && this->codec->clear_props)
  		this->codec->clear_props(this->codec_props);
  	if (this->transport)
-@@ -2566,6 +2912,7 @@
+@@ -2585,6 +2917,7 @@
  
  	this = (struct impl *) handle;
  
@@ -993,28 +739,18 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	this->log = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_Log);
  	this->data_loop = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataLoop);
  	this->data_system = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataSystem);
-@@ -2638,13 +2985,16 @@
- 	if (info && (str = spa_dict_lookup(info, "bluez5.debug.iso-mono")) != NULL)
- 		this->iso_debug_mono = spa_atob(str);
- 
--	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_TRANSPORT)))
--		sscanf(str, "pointer:%p", &this->transport);
-+	uint32_t serial;
-+	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_TRANSPORT)) &&
-+	    spa_atou32(str, &serial, 10))
-+		this->transport = spa_bt_transport_find_by_serial(serial);
- 
- 	if (this->transport == NULL) {
--		spa_log_error(this->log, "a transport is needed");
--		return -EINVAL;
-+		spa_log_debug(this->log, "could not find transport by serial");
-+		return -ESTALE;
+@@ -2665,6 +2998,10 @@
+ 		spa_log_debug(this->log, "could not find transport by serial");
+ 		return -ESTALE;
  	}
++	/* The generation this node was created for; everything that acquires,
++	 * releases or writes checks it against transport->serial, so a replaced
++	 * transport can never be used by an old node. */
 +	this->transport_serial = serial;
  	if (this->transport->media_codec == NULL) {
  		spa_log_error(this->log, "a transport codec is needed");
  		return -EINVAL;
-@@ -2660,6 +3010,11 @@
+@@ -2680,6 +3017,11 @@
  		this->codec = this->codec->duplex_codec;
  	}
  
@@ -1026,9 +762,9 @@ diff -ruN pw-base/spa/plugins/bluez5/media-sink.c pw-new/spa/plugins/bluez5/medi
  	if (this->codec->init_props != NULL)
  		this->codec_props = this->codec->init_props(this->codec,
  					this->is_duplex ? MEDIA_CODEC_FLAG_SINK : 0,
-diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/media-source.c
---- a/spa/plugins/bluez5/media-source.c	2026-10-13 22:56:37.000000000 +0800
-+++ b/spa/plugins/bluez5/media-source.c	2026-10-18 19:38:54.074081569 +0800
+diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw3/spa/plugins/bluez5/media-source.c
+--- a/spa/plugins/bluez5/media-source.c	2026-12-01 12:24:02.562528837 +0800
++++ b/spa/plugins/bluez5/media-source.c	2026-12-01 14:17:57.537291418 +0800
 @@ -129,6 +129,7 @@
  	struct props props;
  
@@ -1055,7 +791,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	struct spa_bt_recvmsg_data recv;
  };
-@@ -977,6 +982,12 @@
+@@ -978,6 +983,12 @@
  	return 0;
  }
  
@@ -1068,7 +804,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  static int transport_start(struct impl *this)
  {
  	int res, val;
-@@ -987,8 +998,10 @@
+@@ -988,8 +999,10 @@
  		return 0;
  	if (!this->start_ready)
  		return -EIO;
@@ -1081,7 +817,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	spa_log_debug(this->log, "%p: start transport state:%d",
  			this, this->transport->state);
-@@ -1003,6 +1016,11 @@
+@@ -1004,6 +1017,11 @@
  			this->codec_props,
  			this->transport->read_mtu);
  	if (this->codec_data == NULL) {
@@ -1093,7 +829,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  		res = -EIO;
  		goto fail;
  	}
-@@ -1107,6 +1125,51 @@
+@@ -1108,6 +1126,51 @@
  	return res;
  }
  
@@ -1145,7 +881,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  static int do_start(struct impl *this)
  {
  	int res;
-@@ -1115,6 +1178,8 @@
+@@ -1116,6 +1179,8 @@
  		return 0;
  
  	spa_return_val_if_fail(this->transport != NULL, -EIO);
@@ -1154,7 +890,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	this->following = is_following(this);
  
-@@ -1126,7 +1191,10 @@
+@@ -1127,7 +1192,10 @@
  			this->transport);
  
  	bool do_accept = (this->transport->profile & SPA_BT_PROFILE_HEADSET_AUDIO_GATEWAY);
@@ -1166,7 +902,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  		this->start_ready = false;
  		return res;
  	}
-@@ -1143,6 +1211,11 @@
+@@ -1144,6 +1212,11 @@
  	set_timers(this);
  
  	this->started = true;
@@ -1178,7 +914,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	return 0;
  }
-@@ -1226,7 +1299,8 @@
+@@ -1223,7 +1296,8 @@
  
  static int do_stop(struct impl *this)
  {
@@ -1188,7 +924,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	if (!this->started)
  		return 0;
-@@ -1239,10 +1313,12 @@
+@@ -1236,10 +1310,12 @@
  
  	transport_stop(this);
  
@@ -1241,7 +977,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  
  	if (state == SPA_BT_TRANSPORT_STATE_ERROR) {
  		uint8_t buffer[1024];
-@@ -2088,22 +2179,55 @@
+@@ -2088,18 +2179,50 @@
  				void *user_data)
  {
  	struct impl *this = user_data;
@@ -1250,17 +986,25 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
 +	if (data != NULL && size >= sizeof(expected))
 +		memcpy(&expected, data, sizeof(expected));
 +
-+	if (expected != NULL && this->transport != expected)
++	if (expected != NULL && this->transport != expected) {
++		/* This callback belongs to a transport that is no longer the one
++		 * in use.  Leave the current generation alone. */
 +		return 0;
-+
-+	if (this->transport)
-+		spa_hook_remove(&this->transport_listener);
++	}
+ 
+ 	if (this->transport)
+ 		spa_hook_remove(&this->transport_listener);
 +	this->transport_acquired = false;
 +	this->transport_serial = 0;
  	this->transport = NULL;
  	return 0;
  }
  
++/*
++ * Drop the transport under the data loop lock, but only if it is still the
++ * transport this callback was queued for.  A delayed callback for a replaced
++ * transport must not clear the pointer of the current one.
++ */
 +static void drop_transport(struct impl *this, struct spa_bt_transport *expected)
 +{
 +	if (expected == NULL)
@@ -1273,33 +1017,32 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  static void transport_destroy(void *data)
  {
  	struct impl *this = data;
++
  	spa_log_debug(this->log, "transport %p destroy", this->transport);
 -	spa_loop_locked(this->data_loop, do_transport_destroy, 0, NULL, 0, this);
++
++	/* The transport is about to be freed: stop reading while its fd is
++	 * still valid, and never release it (the owner is going away). */
 +	this->transport_acquired = false;
 +	transport_stop(this);
 +	drop_transport(this, this->transport);
-+}
+ }
+ 
+ static void transport_remove_node(void *data)
+@@ -2107,8 +2230,11 @@
+ 	struct impl *this = data;
+ 
+ 	spa_log_debug(this->log, "transport %p remove node", this->transport);
 +
-+static void transport_remove_node(void *data)
-+{
-+	struct impl *this = data;
-+
-+	spa_log_debug(this->log, "transport %p remove node", this->transport);
-+	do_stop(this);
++	/* The node will be removed, so release the transport generation this
++	 * node owns before dropping it. */
+ 	do_stop(this);
+-	spa_loop_locked(this->data_loop, do_transport_destroy, 0, NULL, 0, this);
 +	drop_transport(this, this->transport);
  }
  
  static const struct spa_bt_transport_events transport_events = {
- 	SPA_VERSION_BT_TRANSPORT_EVENTS,
- 	.delay_changed = transport_delay_changed,
- 	.state_changed = transport_state_changed,
--        .destroy = transport_destroy,
-+	.destroy = transport_destroy,
-+	.remove_node = transport_remove_node,
- };
- 
- static int impl_get_interface(struct spa_handle *handle, const char *type, void **interface)
-@@ -2129,6 +2253,10 @@
+@@ -2142,6 +2268,10 @@
  	struct port *port = &this->port;
  
  	do_stop(this);
@@ -1310,7 +1053,7 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  	if (this->codec_props && this->codec->clear_props)
  		this->codec->clear_props(this->codec_props);
  	if (this->transport)
-@@ -2166,6 +2294,7 @@
+@@ -2180,6 +2310,7 @@
  
  	this = (struct impl *) handle;
  
@@ -1318,27 +1061,18 @@ diff -ruN pw-base/spa/plugins/bluez5/media-source.c pw-new/spa/plugins/bluez5/me
  	this->log = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_Log);
  	this->data_loop = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataLoop);
  	this->data_system = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataSystem);
-@@ -2236,12 +2365,15 @@
- 
- 	this->quantum_limit = 8192;
- 
--	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_TRANSPORT)) != NULL)
--		sscanf(str, "pointer:%p", &this->transport);
-+	uint32_t serial;
-+	if (info && (str = spa_dict_lookup(info, SPA_KEY_API_BLUEZ5_TRANSPORT)) != NULL &&
-+	    spa_atou32(str, &serial, 10))
-+		this->transport = spa_bt_transport_find_by_serial(serial);
- 	if (this->transport == NULL) {
--		spa_log_error(this->log, "a transport is needed");
--		return -EINVAL;
-+		spa_log_debug(this->log, "could not find transport by serial");
-+		return -ESTALE;
+@@ -2257,6 +2388,10 @@
+ 		spa_log_debug(this->log, "could not find transport by serial");
+ 		return -ESTALE;
  	}
++	/* The generation this node was created for; everything that acquires,
++	 * releases or reads checks it against transport->serial, so a replaced
++	 * transport can never be used by an old node. */
 +	this->transport_serial = serial;
  	if (this->transport->media_codec == NULL) {
  		spa_log_error(this->log, "a transport codec is needed");
  		return -EINVAL;
-@@ -2283,6 +2415,11 @@
+@@ -2298,6 +2433,11 @@
  		this->is_input = true;
  	}
  
