@@ -119,8 +119,15 @@ let
           # permissions.
           unset CODEX_CI CODEX_SESSION_ID CODEX_THREAD_ID
 
+          # The interactive-shell rm is an rm-protection wrapper that
+          # prompts on a tty and aborts under a desktop launcher.  Prefer
+          # plain coreutils while staging the writable resource copy.
+          PATH="${pkgs.coreutils}/bin:$PATH"
+          export PATH
+
           cache_root="''${XDG_CACHE_HOME:-$HOME/.cache}"
           runtime_root="$cache_root/chatgpt-desktop/${version}-nix/bundled-resources"
+          runtime_parent="$(dirname "$runtime_root")"
           source_root="'$out'/libexec/chatgpt/resources"
 
           # Nix store files are read-only.  The desktop app materializes its
@@ -131,8 +138,18 @@ let
             || [ ! -e "$runtime_root/codex" ] \
             || [ ! -e "$runtime_root/cua_node/bin/node" ] \
             || [ ! -e "$runtime_root/cua_node/bin/node_repl" ]; then
-            mkdir -p "$(dirname "$runtime_root")"
-            staging_root="$(mktemp -d "$(dirname "$runtime_root")/.bundled-resources.XXXXXX")"
+            mkdir -p "$runtime_parent"
+
+            # Staging copies abandoned by earlier runs carry the store modes,
+            # so they are read-only and cannot be unlinked without chmod.
+            # Clean them up before re-staging to avoid unbounded growth.
+            for stale in "$runtime_parent"/.bundled-resources.*; do
+              [ -e "$stale" ] || continue
+              chmod -R u+rwX "$stale" 2>/dev/null || true
+              rm -rf "$stale"
+            done
+
+            staging_root="$(mktemp -d "$runtime_parent/.bundled-resources.XXXXXX")"
             mkdir -p "$staging_root/plugins"
             cp -R --no-preserve=mode,ownership \
               "$source_root/plugins/openai-bundled" "$staging_root/plugins/"
@@ -142,9 +159,14 @@ let
             ln -s "$source_root/cua_node" "$staging_root/cua_node"
             ln -s "$source_root/rg" "$staging_root/rg"
             touch "$staging_root/.complete"
-            if [ ! -e "$runtime_root" ]; then
-              mv "$staging_root" "$runtime_root"
+
+            # A previous derivation may have left dead symlinks behind; the
+            # checks above only reject them, so replace the tree atomically.
+            if [ -e "$runtime_root" ]; then
+              chmod -R u+rwX "$runtime_root" 2>/dev/null || true
+              rm -rf "$runtime_root"
             fi
+            mv "$staging_root" "$runtime_root"
           fi
 
           if [ -d "$runtime_root/plugins/openai-bundled" ] \

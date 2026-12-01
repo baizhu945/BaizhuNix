@@ -2,16 +2,6 @@
 
 _Read this carefully. This is the guideline for operating this machine._
 
-## Hardware Overview
-
-| Component | Model |
-|-----------|-------|
-| **CPU** | Intel Core Ultra 7 255HX (20 cores, Arrow Lake-HX) |
-| **GPU** | NVIDIA RTX 5060 Laptop 8GB (02:00.0, nvidia-open, CUDA 13) + Intel Arrow Lake-S iGPU + Intel NPU |
-| **Memory** | 30Gi DDR5 |
-| **Storage** | SAMSUNG MZVL81T0HELB 953.9G (system) · Great Wall GT745 953.9G (Windows) |
-| **Network** | Intel AX210 Wi-Fi 6E · Realtek RTL8111/8168 Ethernet |
-
 ## System Information
 
 - **OS**: NixOS 26.11pre (Zokor), kernel `linuxPackages_zen`
@@ -24,12 +14,6 @@ _Read this carefully. This is the guideline for operating this machine._
 - System (`/etc/nixos/`) — managed via `imports = [...]`
 
 - Home-Manager (`~/.config/home-manager/`) — user-level
-
-## NVIDIA GPU
-
-- **Driver**: nvidia-open latest, CUDA 13; `hardware.nvidia.open = true`, dynamicBoost, modesetting
-- **Services**: supergfxd (GPU switching), asusd, power-profiles-daemon, nvidia-powerd; nvidia-container-toolkit (Docker CUDA)
-- **Kernel Params**: `nvidia-drm.modeset=1`, `nvidia_drm.fbdev=1`, `nvidia.NVreg_PreserveVideoMemoryAllocations=1`, `nvidia-modeset.hdmi_deepcolor=0`
 
 ## Declarative Configuration Guidelines
 
