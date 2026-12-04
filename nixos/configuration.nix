@@ -90,7 +90,6 @@ in
     [ 
       ./hardware-configuration.nix # Include the results of the hardware scan.
 
-      ./sddm-theme.nix
       ./grub-theme.nix
       ./llm-cuda.nix
       ./neovim.nix
@@ -203,7 +202,8 @@ in
   };
   powerManagement.enable = true;
   services.thermald.enable = true;
-
+  services.upower.enable = true;
+  
   services.colord.enable = true;
 
   environment.variables = {
@@ -366,22 +366,48 @@ EOF
     enable = true;
   };
 
-  # 当前会话使用 Niri；避免 Plasma 的 kded6 在 KDE 应用首次启动时被 D-Bus 激活。
-  services.desktopManager.plasma6.enable = true;
-  environment.plasma6.excludePackages = with pkgs; [
-    kdePackages.elisa
-    kdePackages.okular
-  ];
-
-  # Enable the KDE Plasma Desktop Environment.
-  services.displayManager.sddm = {
+  services.displayManager.noctalia-greeter = {
     enable = true;
+    settings = {
+      appearance = {
+        password_style = "random";
+        hide_logo = true;
+        theme_mode = "dark";
+        font_family = "Noto Sans Mono CJK HK";
+        scheme = "Synced";
+        wallpaper = {
+          path = builtins.fetchurl "https://w.wallhaven.cc/full/d8/wallhaven-d8pyvo.jpg";
+          blur = 0.1;
+          tint = 0.3;
+        };
+        palette = {
+          primary = "#81D3DD";
+          on_primary = "#00363B";
+          secondary = "#B1CBCF";
+          on_secondary = "#1C3437";
+          tertiary = "#B8C6EA";
+          on_tertiary = "#22304C";
+          error = "#FFB4AB";
+          on_error = "#690005";
+          surface = "#0E1415";
+          on_surface = "#DEE4E4";
+          surface_variant = "#1A2121";
+          on_surface_variant = "#BEC8C9";
+          outline = "#3F484A";
+          shadow = "#000000";
+          hover = "#B8C6EA";
+          on_hover = "#22304C";
+        };
+      };
+      idle.timeout = 0;
+      keyboard.numlock = true;
+      cursor.theme = "breeze_cursors";
+      output = {
+        use_synced_settings = false;
+        scales = "China Star Optoelectronics Technology Co., Ltd MNG007DA5-3:1.8; SKYDATA S.P.A. F24B40Q:1.6";
+      };
+    };
   };
-  services.dbus.packages = [ pkgs.kdePackages.sddm-kcm ];
-
-  programs.kdeconnect.enable = true;
-
-  services.displayManager.defaultSession = lib.mkForce "niri"; # Fix defaultSession ERROR BUG
 
   services.iio-niri = {
     enable = true;
@@ -466,6 +492,7 @@ EOF
         xdg-desktop-portal-gtk
       ];
     };
+    icons.fallbackCursorThemes = [ "breeze_cursors" ];
   };
 
   # Configure keymap in X11
@@ -703,8 +730,8 @@ EOF
     pkgs.nodejs
     pkgs.os-prober
     
-    pkgs.kdePackages.sddm-kcm pkgs.kdePackages.kate pkgs.kdePackages.yakuake pkgs.kdePackages.layer-shell-qt pkgs.kdePackages.qttools  pkgs.kdePackages.kscreen pkgs.kdePackages.kdialog pkgs.kdePackages.drkonqi pkgs.kurve pkgs.kdePackages.discover
-    
+    pkgs.kdePackages.breeze-icons pkgs.kdePackages.breeze
+
     pkgs.thunderbird-bin
     pkgs.texlivePackages.dvipng
     # The unstable TeX Live Asymptote environment currently pulls PyQt5

@@ -34,7 +34,6 @@ in
     ./nekomote  # niri: one interactive wallpaper service per output
     ./latex-ocr.nix
     ./pdf2zh/pdf2zh.nix
-    ./shell-services.nix
     ./bt11-control/bt11-control.nix
     ./aptx-adaptive/aptx-adaptive.nix  # ad-ctl：aptX Adaptive HQ/LL 模式切换
     ./catia/catia.nix   # CATIA V5 R20：cabextract 推导安装树 + Wine 前缀（声明式）
