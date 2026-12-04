@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE CATSettingRepository [
+<!ELEMENT CATSettingRepository (Attribute*)>
+<!ATTLIST CATSettingRepository Name NMTOKEN #REQUIRED>
+<!ELEMENT Attribute (Value*)>
+<!ATTLIST Attribute Name CDATA #REQUIRED Type CDATA #REQUIRED Size NMTOKEN #REQUIRED Lock (Locked|JustLocked|Unlocked) "Unlocked">
+<!ELEMENT Value (#PCDATA)>
+]>
+<CATSettingRepository Name="Scripting">
+  <Attribute Name="DefaultMacroLibrariesSize" Type="int" Size="1"><Value>1</Value></Attribute>
+  <Attribute Name="DefaultMacroLibraries" Type="CATUnicodeString" Size="1"><Value>@macroLibrary@</Value></Attribute>
+</CATSettingRepository>

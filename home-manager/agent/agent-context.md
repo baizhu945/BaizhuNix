@@ -4,7 +4,7 @@ _Read this carefully. This is the guideline for operating this machine._
 
 ## System Information
 
-- **OS**: NixOS 26.11pre (Zokor), kernel `linuxPackages_zen`
+- **OS**: NixOS 27.05 (Axolotl), kernel `linuxPackages_zen`
 - **Host**: nixos · user <yourusername> (uid=1000, shell=zsh, groups: wheel, disk, networkmanager, libvirtd, kvm, docker, input, ydotool)
 - **Desktop**: Niri 26.04 (Wayland) + KDE Plasma 6, SDDM (Wayland + kwin_wayland, Arona theme)
 - **Nix**: Lix 2.95.2

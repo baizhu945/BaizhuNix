@@ -392,12 +392,7 @@ EOF
     enablePkexecWrapper = true;
   };
   security.soteria.enable = true;
-  # services.gnome.gnome-keyring.enable = true; # secret service
-
-  # 使 dolphin 在其他桌面中也能访问到应用链接列表
-  environment.etc."xdg/menus/applications.menu".source = 
-    "${pkgs.kdePackages.plasma-workspace}/etc/xdg/menus/plasma-applications.menu";
-
+  
   # 为 btop 创建特权包装器
   security.wrappers.btop = {
     source = "${pkgs.btop-cuda}/bin/btop";   # 原始二进制路径
@@ -554,7 +549,19 @@ EOF
     serviceMode = true;
     package = stablePkgs.clash-verge-rev;
   };
- 
+
+  programs.foot = {
+    enable = true;
+    settings = {
+      main = {
+        font = "Noto Sans Mono CJK HK:size=12";
+      };
+      mouse = {
+        hide-when-typing = "yes";
+      };
+    };
+  };
+
   # Automatically creates a loader in /lib/* to avoid patching stuff
   # To disable it temporarily use
   # unset NIX_LD
@@ -642,7 +649,6 @@ EOF
     pkgs.mediainfo
     pkgs.glib
     pkgs.gnumake
-    pkgs.alacritty
     pkgs.xrdb
     pkgs.xprop
     pkgs.hw-probe
@@ -760,6 +766,8 @@ EOF
   # ppd 默认仅 D-Bus 懒激活（Type=dbus），开机早期激活超时(>25s)导致 noctalia/dms 启动时
   # PowerProfiles 初始化失败、插件异常；改为开机自启，保证 shell 启动时它已就绪
   systemd.services.power-profiles-daemon.wantedBy = [ "multi-user.target" ];
+
+  services.gvfs.enable = true;
 
   networking.firewall.enable = false;
 

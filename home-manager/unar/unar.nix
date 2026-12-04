@@ -22,6 +22,12 @@ let
   '';
 in
 {
+  # Luciole uses executable filenames as labels in its Scripts submenu.
+  xdg.dataFile = {
+    "luciole/scripts/使用 unar 预览".source = previewLauncher;
+    "luciole/scripts/使用 unar 解压".source = extractLauncher;
+  };
+
   home.file = {
     ".local/share/kio/servicemenus/unar-extract.desktop" = {
       executable = true;

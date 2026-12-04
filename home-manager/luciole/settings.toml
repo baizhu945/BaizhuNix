@@ -1,0 +1,11 @@
+schema_version = 1
+
+[browser]
+always_show_full_path = true
+color_scheme = "dark"
+hidden_last = true
+restore_last_window = true
+show_hidden = true
+show_preview = false
+show_sidebar = true
+view_mode = "list"

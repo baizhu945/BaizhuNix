@@ -1,0 +1,6 @@
+Language="VBSCRIPT"
+Sub CATMain()
+    If CATIA.Documents.Count = 0 Then Exit Sub
+    ' Redraw the current view without reframing, changing zoom, or updating the part.
+    CATIA.ActiveWindow.ActiveViewer.Update
+End Sub

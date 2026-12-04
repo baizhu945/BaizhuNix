@@ -1,0 +1,162 @@
+diff --git a/pdf2zh/pdfinterp.py b/pdf2zh/pdfinterp.py
+index 14b9b28..04d7ab3 100644
+--- a/pdf2zh/pdfinterp.py
++++ b/pdf2zh/pdfinterp.py
+@@ -9,6 +9,7 @@ from pdfminer.pdfinterp import (
+     PDFPageInterpreter,
+     PDFResourceManager,
+     PDFContentParser,
++    PDFGraphicState,
+     PDFInterpreterError,
+     Color,
+     PDFStackT,
+@@ -57,8 +58,7 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+     def __init__(
+         self, rsrcmgr: PDFResourceManager, device: PDFDevice, obj_patch
+     ) -> None:
+-        self.rsrcmgr = rsrcmgr
+-        self.device = device
++        super().__init__(rsrcmgr, device)
+         self.obj_patch = obj_patch
+ 
+     def dup(self) -> "PDFPageInterpreterEx":
+@@ -115,9 +115,10 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+ 
+         def is_black(color: Color) -> bool:
+             if isinstance(color, Tuple):
+-                return sum(color) == 0
+-            else:
+-                return color == 0
++                return all(isinstance(value, (int, float)) for value in color) and (
++                    sum(color) == 0
++                )
++            return color == 0
+ 
+         if (
+             len(self.curpath) == 2
+@@ -161,36 +162,24 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+ 
+     ############################################################
+     # 重载返回调用参数（SCN）
+-    def do_SCN(self) -> None:
+-        """Set color for stroking operations."""
+-        if self.scs:
+-            n = self.scs.ncomponents
+-        else:
+-            if settings.STRICT:
+-                raise PDFInterpreterError("No colorspace specified!")
+-            n = 1
+-        args = self.pop(n)
+-        self.graphicstate.scolor = cast(Color, args)
++    def do_SCN(self) -> list[PDFStackT]:
++        """Set the stroke color and return its operands for stream rewriting."""
++        n = self.graphicstate.scs.ncomponents
++        args = self.argstack[-n:] if n else []
++        super().do_SCN()
+         return args
+ 
+-    def do_scn(self) -> None:
+-        """Set color for nonstroking operations"""
+-        if self.ncs:
+-            n = self.ncs.ncomponents
+-        else:
+-            if settings.STRICT:
+-                raise PDFInterpreterError("No colorspace specified!")
+-            n = 1
+-        args = self.pop(n)
+-        self.graphicstate.ncolor = cast(Color, args)
++    def do_scn(self) -> list[PDFStackT]:
++        """Set the fill color and return its operands for stream rewriting."""
++        n = self.graphicstate.ncs.ncomponents
++        args = self.argstack[-n:] if n else []
++        super().do_scn()
+         return args
+ 
+-    def do_SC(self) -> None:
+-        """Set color for stroking operations"""
++    def do_SC(self) -> list[PDFStackT]:
+         return self.do_SCN()
+ 
+-    def do_sc(self) -> None:
+-        """Set color for nonstroking operations"""
++    def do_sc(self) -> list[PDFStackT]:
+         return self.do_scn()
+ 
+     def do_Do(self, xobjid_arg: PDFStackT) -> None:
+@@ -206,7 +195,14 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+         # log.debug("Processing xobj: %r", xobj)
+         subtype = xobj.get("Subtype")
+         if subtype is LITERAL_FORM and "BBox" in xobj:
+-            interpreter = self.dup()
++            # Keep pdfminer's circular-reference protection in our custom executor.
++            if (
++                xobj.objid in self.stream_ids
++                or xobj.objid in self.parent_stream_ids
++            ):
++                log.warning("Skipping circular Form XObject %s", xobjid)
++                return
++            interpreter = self.subinterp()
+             bbox = cast(Rect, list_value(xobj["BBox"]))
+             matrix = cast(Matrix, list_value(xobj.get("Matrix", MATRIX_IDENTITY)))
+             # According to PDF reference 1.7 section 4.9.1, XObjects in
+@@ -219,13 +215,17 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+                 resources = self.resources.copy()
+             self.device.begin_figure(xobjid, bbox, matrix)
+             ctm = mult_matrix(matrix, self.ctm)
+-            ops_base = interpreter.render_contents(
+-                resources,
+-                [xobj],
+-                ctm=ctm,
+-            )
+-            self.ncs = interpreter.ncs
+-            self.scs = interpreter.scs
++            # A Form inherits the caller's graphics state, but its changes
++            # must not leak back into the calling content stream.
++            try:
++                ops_base = interpreter.render_contents(
++                    resources,
++                    [xobj],
++                    ctm=ctm,
++                    initial_graphicstate=self.graphicstate,
++                )
++            finally:
++                self.device.set_ctm(self.ctm)
+             try:  # 有的时候 form 字体加不上这里会烂掉
+                 self.device.fontid = interpreter.fontid
+                 self.device.fontmap = interpreter.fontmap
+@@ -282,7 +282,8 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+         resources: Dict[object, object],
+         streams: Sequence[object],
+         ctm: Matrix = MATRIX_IDENTITY,
+-    ) -> None:
++        initial_graphicstate: Optional[PDFGraphicState] = None,
++    ) -> str:
+         # 重载返回指令流
+         """Render the content streams.
+ 
+@@ -296,16 +297,23 @@ class PDFPageInterpreterEx(PDFPageInterpreter):
+         # )
+         self.init_resources(resources)
+         self.init_state(ctm)
++        if initial_graphicstate is not None:
++            self.graphicstate = initial_graphicstate.copy()
+         return self.execute(list_value(streams))
+ 
+-    def execute(self, streams: Sequence[object]) -> None:
++    def execute(self, streams: Sequence[object]) -> str:
+         # 重载返回指令流
+         ops = ""
++        self.stream_ids = {
++            stream.objid
++            for obj in streams
++            if (stream := stream_value(obj)).objid is not None
++        }
+         try:
+             parser = PDFContentParser(streams)
+         except PSEOF:
+             # empty page
+-            return
++            return ops
+         while True:
+             try:
+                 _, obj = parser.nextobject()

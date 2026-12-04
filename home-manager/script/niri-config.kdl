@@ -481,6 +481,7 @@ window-rule {
     match app-id=r#"Alacritty$"# is-focused=true
     match app-id=r#"kitty$"# is-focused=true
     match app-id=r#"com.mitchellh.ghostty$"# is-focused=true
+    match app-id=r#"foot$"# is-focused=true
     geometry-corner-radius 8
     clip-to-geometry true
     opacity 0.85
@@ -496,10 +497,35 @@ window-rule {
     match app-id=r#"Alacritty$"# is-focused=false
     match app-id=r#"kitty$"# is-focused=false
     match app-id=r#"com.mitchellh.ghostty$"# is-focused=false
+    match app-id=r#"foot$"# is-focused=false
     geometry-corner-radius 8
     clip-to-geometry true
     opacity 0.82
     default-column-width { proportion 0.5; }
+    background-effect {
+        blur true
+        noise 0
+        saturation 1.5
+    }
+}
+
+window-rule {
+    match app-id=r#"dev.noctalia.luciole$"# is-focused=false
+    geometry-corner-radius 8
+    clip-to-geometry true
+    opacity 0.87
+    background-effect {
+        blur true
+        noise 0
+        saturation 1.5
+    }
+}
+
+window-rule {
+    match app-id=r#"dev.noctalia.luciole$"# is-focused=true
+    geometry-corner-radius 8
+    clip-to-geometry true
+    opacity 0.9
     background-effect {
         blur true
         noise 0
@@ -550,12 +576,12 @@ binds {
     Mod+Shift+Slash hotkey-overlay-title="Browse Hotkey" { spawn "noctalia-compat" "hotkeys"; }
 
     Mod+T hotkey-overlay-title="Open a Terminal" { spawn "ghostty"; }
-	  Mod+Shift+T hotkey-overlay-title="Open a Terminal" { spawn "alacritty"; }
+	  Mod+Alt+T hotkey-overlay-title="Open a Terminal" { spawn "foot"; }
     Mod+D hotkey-overlay-title="Run an Application Finder" { spawn "noctalia-compat" "launcher"; }
     Mod+B hotkey-overlay-title="Run a Browser" { spawn "chromium"; }
     Mod+E hotkey-overlay-title="Open an emoji selector" { spawn "noctalia-compat" "emoji"; }
     Mod+Shift+B hotkey-overlay-title="Run another Browser: Google Chrome" { spawn "google-chrome-stable"; }
-    Mod+F hotkey-overlay-title="Run a File Manager: dolphin" { spawn "dolphin"; }
+    Mod+F hotkey-overlay-title="Run a File Manager: Luciole" { spawn "luciole"; }
     Mod+C hotkey-overlay-title="Run a Calculator: Qalculate" { spawn "qalculate-gtk"; }
     Mod+Z hotkey-overlay-title="Show clipboard history" { spawn "noctalia-compat" "clipboard"; }
     Mod+Alt+B hotkey-overlay-title="Run another Browser: Brave" { spawn "brave"; }

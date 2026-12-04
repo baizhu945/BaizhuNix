@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Shared helpers for the Dolphin unar service menu scripts.
+# Shared helpers for the unar preview and extraction scripts.
 
 UNAR_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # Preserve an explicitly supplied password when this helper is sourced.

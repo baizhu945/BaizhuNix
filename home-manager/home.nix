@@ -18,24 +18,26 @@ in
     ./aniplayer.nix
     ./drivinglab.nix
     ./gopeed.nix
+    ./wechat.nix
     ./acm.nix   # ACM-equivalent display colour management (see /etc/nixos/acm/)
     ./tts/tts-cosyvoice.nix
     ./ghostty/ghostty.nix
     ./lyrics/lyrics.nix
     ./theme/theme.nix
-    ./yazi.nix
     ./unar/unar.nix
     ./waybar/waybar.nix
     ./showmethekey/showmethekey.nix
     ./agent/agent.nix
     ./mouse-trail/mouse-trail.nix
     ./noctalia-v5/noctalia-v5.nix
+    ./luciole/luciole.nix
     ./nekomote  # niri: one interactive wallpaper service per output
     ./latex-ocr.nix
+    ./pdf2zh/pdf2zh.nix
     ./shell-services.nix
     ./bt11-control/bt11-control.nix
     ./aptx-adaptive/aptx-adaptive.nix  # ad-ctl：aptX Adaptive HQ/LL 模式切换
-    ./catia.nix   # CATIA V5 R20：cabextract 推导安装树 + Wine 前缀（声明式）
+    ./catia/catia.nix   # CATIA V5 R20：cabextract 推导安装树 + Wine 前缀（声明式）
     ./matlab.nix  # MATLAB R2024b：官方安装器 + 破解（Wine，113 个产品全量）
   ];
 
@@ -73,6 +75,12 @@ in
 
   programs.zed-editor = {
     enable = true;
+    userSettings = {
+      ui_font_family = "Noto Sans Mono CJK HK";
+      ui_font_size = 16;
+      buffer_font_family = "Noto Sans Mono CJK HK";
+      buffer_font_size = 12;
+    };
   };
 
   nixpkgs.overlays = with pkgs; [

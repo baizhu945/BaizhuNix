@@ -37,8 +37,14 @@ let
   envDir = "C:\\ProgramData\\DassaultSystemes\\CATEnv";
 
   prefixDir = "${homeDir}/.local/share/catia/prefix";
+  redrawDir = ".local/share/catia/redraw";
+  redrawWinDir = "Z:${lib.replaceStrings [ "/" ] [ "\\" ] "${homeDir}/${redrawDir}"}";
+  redrawLibrary = import ./redraw.nix {
+    inherit pkgs wine catiaTree;
+    macroLibrary = "${redrawWinDir}\\Macros";
+  };
 
-  # Wine 的基准 DPI 为 96；144 DPI 对应 1.5 倍界面缩放。
+  # 仅调节 CATIA 专用前缀的 DPI；视口重绘由独立的宏处理。
   catiaScale = "1.5";
   catiaDpi = 144;
 
@@ -286,8 +292,7 @@ BAT
   };
 
   # ---- 4. 启动器 -----------------------------------------------------------
-  # CATIA 继续使用 Wine X11 驱动（XWayland）；catia-setup 会在每次启动前把
-  # Wine DPI 校正为 144（1.5 倍），无需依赖全局桌面缩放或原生 Wayland 驱动。
+  # 继续使用 Wine X11 驱动（XWayland）和本前缀的 DPI。
   catiaLauncher = pkgs.writeShellApplication {
     name = "catia";
     runtimeInputs = [ wine catiaSetup pkgs.coreutils ];
@@ -297,6 +302,20 @@ BAT
       export WINEDLLOVERRIDES="mscoree,mshtml="
       export DISPLAY="''${DISPLAY:-:0}"
       catia-setup >/dev/null 2>&1 || true
+
+      # R20 从参考设置读取默认宏库。进程环境优先于 CATEnv 文件，
+      # 所以没有外部覆盖时先取出文件中的原值；不改文件和用户的 CATSettings。
+      refs="''${CATReferenceSettingPath:-}"
+      envFile="$WINEPREFIX/drive_c/ProgramData/DassaultSystemes/CATEnv/${envName}.txt"
+      if [[ -z "$refs" && -r "$envFile" ]]; then
+        while IFS= read -r line; do
+          [[ "$line" == CATReferenceSettingPath=* ]] || continue
+          refs="''${line#*=}"
+          refs="''${refs%$'\r'}"
+          break
+        done < "$envFile"
+      fi
+      export CATReferenceSettingPath='${redrawWinDir}\Reference'"''${refs:+;$refs}"
       exec wine '${b20Bin}\CNEXT.exe' -env '${envName}' -direnv '${envDir}' "$@"
     '';
   };
@@ -312,6 +331,8 @@ in
 
   # 桌面入口（直接写文件，避免依赖 xdg.enable；Exec 用启动器的 store 路径）
   home.file = {
+    # 放在 Wine 前缀外：重建前缀后宏库仍然可用。
+    "${redrawDir}".source = redrawLibrary;
     ".local/share/applications/catia.desktop".text = ''
       [Desktop Entry]
       Type=Application
