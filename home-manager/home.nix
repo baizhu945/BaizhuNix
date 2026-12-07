@@ -4,7 +4,7 @@
 let
   stableTarball =
     fetchTarball
-      "https://nixos.org/channels/nixos-26.05/nixexprs.tar.xz";
+      "https://nixos.org/channels/nixos-26.11/nixexprs.tar.xz";
   stablePkgs = import stableTarball {
     config = {
       allowUnfree = true;
@@ -17,8 +17,6 @@ in
   imports = [
     ./aniplayer.nix
     ./drivinglab.nix
-    ./gopeed.nix
-    ./wechat.nix
     ./acm.nix   # ACM-equivalent display colour management (see /etc/nixos/acm/)
     ./tts/tts-cosyvoice.nix
     ./ghostty/ghostty.nix

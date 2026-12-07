@@ -10,13 +10,18 @@ let
   # /preset 列出/切换空白会话的 dsh preset,/session 显示 dsh 会话标题。
   cc-connect = pkgs.buildGoModule rec {
     pname = "cc-connect";
-    version = "1.5.0-dsh-pr1682-fixes";
+    # version = "1.5.0-dsh-pr1682-fixes";
+    version = "1.5.5";
     src = pkgs.lib.cleanSourceWith {
       src = pkgs.fetchFromGitHub {
-        owner = "<yourusername>";
+        # owner = "<yourusername>";
+        # repo = "cc-connect";
+        # rev = "c31042d16700a9976c51b0ffad20781ed068a1f3";
+        # hash = "sha256-wPdUo/oGVk9KunwPEf62MuViorwYr6LQ+S+F9/zRYoY=";
+        owner = "chenhg5";
         repo = "cc-connect";
-        rev = "c31042d16700a9976c51b0ffad20781ed068a1f3";
-        hash = "sha256-wPdUo/oGVk9KunwPEf62MuViorwYr6LQ+S+F9/zRYoY=";
+        rev = "0ad3b00e8b976d7e161620822d45705085721393";
+        hash = "sha256-XaAWMfdZi8GWov9LfxoZCv9PrOVW0tAKbeH/cByEjhw=";
       };
       filter = path: type:
         let
@@ -25,12 +30,10 @@ let
         name != ".git"
         && !(builtins.match "test_ws_[0-9a-f]+\\.json" name != null);
     };
-    vendorHash = "sha256-+tHlItgdNsKS2XbNXoLALQT1unqQjomr53hkhdmyWXE=";
+    # vendorHash = "sha256-+tHlItgdNsKS2XbNXoLALQT1unqQjomr53hkhdmyWXE=";
+    vendorHash = "sha256-c3A52vrHRRb7NcG1eh4cgg6HwvclIA9sqWlCtBxbSV0=";
     tags = [ "no_web" ];
     doCheck = false;
-    # overrideModAttrs = (_: {
-      # GOPROXY = "https://goproxy.cn,direct";
-    # });
   };
 
   # 只让 cc-connect 启动的 Pi 发现聊天专用技能；本机的 pi 命令不受影响。

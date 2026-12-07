@@ -1,7 +1,7 @@
 { config, pkgs, lib,  ... }:
 
 let
-  stableTarball = fetchTarball "https://nixos.org/channels/nixos-26.05/nixexprs.tar.xz";
+  stableTarball = fetchTarball "https://nixos.org/channels/nixos-26.11/nixexprs.tar.xz";
   
   # 注：新版 nixos-unstable 的 nixpkgs.config 会通过 deferredModuleWith 泄漏
   # pkgs/top-level/config.nix 的全部默认值（含 rewriteURL = null），而 nixos-26.05

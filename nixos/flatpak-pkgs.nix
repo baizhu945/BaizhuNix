@@ -20,24 +20,9 @@ in
   # Configure nix-flatpak
   services.flatpak = {
     packages = [
-      # {
-        # appId = "io.github.Predidit.Kazumi";
-        # Kazumi 2.4.4 bundles Flutter 3.50.0, whose NVIDIA shader compositor
-        # renders only a quarter of the window (flutter/flutter#195885).
-        # Keep the previous working build until Kazumi includes fix #196083.
-        # commit = "311b70d9f6a21f295a0f490b51f218f1a0777b8de1f2ef4d4e3e2d8feaa5205c";
-      # }
       "io.github.Predidit.Kazumi"
-      # "com.gopeed.Gopeed"
       "cn.feishu.Feishu"
+      "com.gopeed.Gopeed"
     ];
   };
-
-  # Update unmasked Flatpaks to latest version on every rebuild.
-  # system.activationScripts.flatpak-update = {
-    # text = ''
-      # ${pkgs.flatpak}/bin/flatpak update --noninteractive 2>&1 || true
-    # '';
-    # deps = [ "flatpak-kazumi-pin" ];
-  # };
 }

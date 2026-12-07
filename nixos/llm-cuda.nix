@@ -13,7 +13,7 @@
     syncModels = true;
     loadModels = [
       "deepseek-ocr:3b"
-      "ornith-1.5:9b"
+      "mimo-v2.6:9b"
     ];
   };
 
