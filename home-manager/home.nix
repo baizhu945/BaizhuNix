@@ -71,6 +71,10 @@ in
 
   programs.onlyoffice.enable = true;
 
+  programs.satty = {
+    enable = true;
+  };
+
   programs.zed-editor = {
     enable = true;
     userSettings = {
