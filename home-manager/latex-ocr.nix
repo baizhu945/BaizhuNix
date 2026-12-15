@@ -314,6 +314,14 @@ let
       substituteInPlace "$out/lib/${sitePackages}/pix2tex/cli.py" \
         --replace-fail "'no_cuda': True" "'no_cuda': False"
 
+      # Give the preview a qrc base URL so Qt WebEngine can load the bundled
+      # MathJax and spinner. Insert editable LaTeX as text, not HTML markup.
+      substituteInPlace "$out/lib/${sitePackages}/pix2tex/gui.py" \
+        --replace-fail 'import io' 'import io, html' \
+        --replace-fail '.format(equation=prediction)' '.format(equation=html.escape(prediction))' \
+        --replace-fail 'qrc:MathJax.js' 'qrc:/MathJax.js' \
+        --replace-fail 'setHtml(pageSource)' 'setHtml(pageSource, QtCore.QUrl("qrc:/"))'
+
       # Patch download_checkpoints to skip if weights already exist
       python3 -c "
 import re

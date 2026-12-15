@@ -14,8 +14,9 @@
       cursor-style-blink = false;
       cursor-color = "#bae1e6";
       mouse-hide-while-typing = true;
-      font-family = "Noto Sans Mono CJK HK";
-      font-size = "12";
+      font-family = "Anthropic Mono CJK NF Full Lig Soft";
+      font-size = "11";
+      adjust-cell-height = "10%";
       theme = "Bright Lights";
 
       custom-shader = "~/.config/ghostty/shaders/cursor_tail.glsl";

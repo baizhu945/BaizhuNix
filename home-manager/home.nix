@@ -16,6 +16,7 @@ in
 {
   imports = [
     ./aniplayer.nix
+    ./wechat.nix
     ./drivinglab.nix
     ./acm.nix   # ACM-equivalent display colour management (see /etc/nixos/acm/)
     ./tts/tts-cosyvoice.nix
@@ -75,8 +76,8 @@ in
     userSettings = {
       ui_font_family = "Noto Sans Mono CJK HK";
       ui_font_size = 16;
-      buffer_font_family = "Noto Sans Mono CJK HK";
-      buffer_font_size = 12;
+      buffer_font_family = "Anthropic Mono CJK NF Full Lig Soft";
+      buffer_font_size = 11;
     };
   };
 
@@ -154,7 +155,6 @@ in
     pkgs.baidupcs-go
     pkgs.texstudio
     pkgs.qq
-    pkgs.wechat
     stablePkgs.qalculate-gtk
     pkgs.brave
     pkgs.google-chrome

@@ -99,6 +99,7 @@ in
       ./aptx-adaptive/pipewire-aptx-adaptive-module.nix
       ./zsh.nix
       ./customized-pkgs.nix
+      ./anthropic-mono-cjk-nf.nix
       ./automount.nix
       ./rm-protection/rm-protection.nix
       ./acm/module.nix
@@ -581,7 +582,7 @@ EOF
     enable = true;
     settings = {
       main = {
-        font = "Noto Sans Mono CJK HK:size=12";
+        font = "Anthropic Mono CJK NF Full Lig Soft:size=11";
       };
       mouse = {
         hide-when-typing = "yes";
@@ -693,7 +694,6 @@ EOF
     pkgs.lsof
     pkgs.evtest
     pkgs.conda
-    pkgs.baobab
     pkgs.showmethekey
     pkgs.libnotify
     pkgs.tree
